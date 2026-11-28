@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Four locks</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&family=Caveat:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme: dark;
+  --night:#14122b; --dusk:#2a2150; --gold:#ffd27a; --rose:#ff8fa3; --ink:#f5efff; --mute:#b9afd6;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+*,*::before,*::after{box-sizing:inherit}
+html{height:100%}
+body{margin:0;min-height:100%;background:radial-gradient(120% 80% at 50% 0%,var(--dusk),var(--night) 70%) fixed var(--night);
+  color:var(--ink);font-family:"Fraunces",Georgia,serif;line-height:1.6}
+main{max-width:560px;margin:0 auto;padding:36px 20px 80px;text-align:center}
+h1{font-weight:400;font-size:clamp(2.2rem,9vw,3.4rem);line-height:1.1;margin:0 0 14px}
+p{color:var(--mute);margin:0 0 16px}
+.hand{font-family:"Caveat","Segoe Script",cursive;font-size:1.5rem;color:var(--gold)}
+#stars{display:flex;justify-content:center;gap:18px;margin:6px 0 34px}
+.s{width:34px;height:34px;opacity:.28;transition:opacity .6s,transform .6s,filter .6s}
+.s path{fill:var(--ink)}
+.s.on{opacity:1;transform:scale(1.2);filter:drop-shadow(0 0 10px var(--gold))}
+.s.on path{fill:var(--gold)}
+.card{background:rgba(10,8,30,.55);border:1px solid rgba(255,255,255,.12);border-radius:24px;padding:28px 22px}
+.q{font-size:1.35rem;color:var(--ink);margin-bottom:20px}
+input{width:100%;font:inherit;font-size:1.1rem;text-align:center;color:var(--ink);background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.25);border-radius:14px;padding:12px;margin-bottom:14px}
+input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button{font:inherit;color:var(--ink);background:transparent;border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:10px 22px;cursor:pointer;margin:4px}
+button:hover{border-color:var(--gold)}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+button.go{background:var(--gold);color:#2a1f08;border-color:var(--gold);font-weight:600}
+.choices button{display:block;width:100%;margin:8px 0;border-radius:14px}
+#msg{min-height:1.6em;color:var(--rose);font-style:italic}
+.shake{animation:sh .4s}
+@keyframes sh{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+.note{font-style:italic;font-size:1.2rem;color:var(--ink);margin:6px 0 22px}
+#scratch{position:relative;width:100%;max-width:340px;height:170px;margin:18px auto;border-radius:18px;overflow:hidden;touch-action:none}
+#prize{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--dusk);padding:12px}
+#prize b{font-size:1.5rem;font-weight:600;color:var(--gold)}
+#cover{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;transition:opacity 1s}
+#days{font-size:3.4rem;color:var(--gold);font-weight:600;line-height:1}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <p class="hand" id="for"></p>
+  <h1>Four locks.<br>One surprise.</h1>
+  <div id="stars" aria-label="Progress"></div>
+  <div class="card" id="card"></div>
+  <p class="hand" id="sign" style="margin-top:34px"></p>
+</main>
+
+<script>
+/* ---------- EDIT THESE ---------- */
+const HER_NAME = "You";               // her name or nickname
+const MY_NAME  = "Me";                // your name
+const MEET_DATE = "2026-12-20";       // the day you see her again (YYYY-MM-DD)
+const PRIZE_TITLE = "One perfect date";
+const PRIZE_TEXT  = "You choose the place. I’ll bring everything else.";
+const INTRO = "I’m away for two days, so I locked a surprise behind four memories. Only you can open it.";
+
+/* a = accepted answers (case and spaces don’t matter). choices = optional buttons instead of typing. */
+const PUZZLES = [
+  { q:"What day did we first meet? (any format, with the year)", a:["May 17 2025","17 May 2025","17/05/2025","05/17/2025","May 17","17 May","17/05","05/17"], hint:"It was a Saturday in May.",
+    note:"I remember what you wore and I still can’t stop smiling about it." },
+  { q:"What nickname do I only use for you?", a:["love"], hint:"I say it when you’re being cute.",
+    note:"Nobody else gets that word. It’s yours." },
+  { q:"Where did we have our first date?", choices:["The park","The mall","A café","The beach"], a:["A café"], hint:"You ordered something sweet.",
+    note:"I was nervous the whole time. You never noticed." },
+  { q:"Finish the sentence: “I love it when you ___”", a:["laugh"], hint:"It makes the whole room brighter.",
+    note:"That’s the thing I miss most. Hold that thought for two days." }
+];
+/* -------------------------------- */
+
+const $ = s => document.querySelector(s), card = $("#card");
+const norm = s => String(s).toLowerCase().replace(/[-.]/g,"/").replace(/[^a-z0-9\/]/g,"");
+let i = 0;
+$("#for").textContent = "for " + HER_NAME;
+$("#sign").textContent = "Always yours, " + MY_NAME;
+$("#stars").innerHTML = PUZZLES.map(() => '<svg class="s" viewBox="0 0 24 24"><path d="M12 1.5l2.9 6.6 7.1.7-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 8.8l7.1-.7z"/></svg>').join("");
+const starEls = [...document.querySelectorAll(".s")];
+
+function intro(){
+  card.innerHTML = '<p class="q"></p><button class="go" id="start">Start</button>';
+  card.querySelector(".q").textContent = INTRO;
+  $("#start").onclick = show;
+}
+
+function show(){
+  const p = PUZZLES[i];
+  card.innerHTML = '<p class="q"></p><div id="in"></div><p id="msg" aria-live="polite"></p><button id="hint">Need a hint?</button>';
+  card.querySelector(".q").textContent = p.q;
+  const box = $("#in");
+  if(p.choices){
+    box.className = "choices";
+    p.choices.forEach(c => { const b = document.createElement("button"); b.textContent = c; b.onclick = () => check(c); box.appendChild(b); });
+  } else {
+    box.innerHTML = '<input id="ans" autocomplete="off" aria-label="Your answer"><button class="go" id="ok">Unlock</button>';
+    $("#ok").onclick = () => check($("#ans").value);
+    $("#ans").addEventListener("keydown", e => { if(e.key === "Enter") check(e.target.value); });
+    $("#ans").focus();
+  }
+  $("#hint").onclick = e => { $("#msg").style.color = "var(--gold)"; $("#msg").textContent = "Hint: " + p.hint; e.target.hidden = true; };
+}
+
+function check(v){
+  const p = PUZZLES[i];
+  if(p.a.some(x => norm(x) === norm(v))) return solved();
+  $("#msg").style.color = "var(--rose)"; $("#msg").textContent = "Not quite. Try again.";
+  card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake");
+}
+
+function solved(){
+  starEls[i].classList.add("on");
+  const last = i === PUZZLES.length - 1;
+  card.innerHTML = '<p class="hand">Lock ' + (i+1) + ' open</p><p class="note"></p><button class="go" id="next"></button>';
+  card.querySelector(".note").textContent = "“" + PUZZLES[i].note + "”";
+  $("#next").textContent = last ? "Open the last lock" : "Next";
+  $("#next").onclick = () => { i++; last ? finale() : show(); };
+}
+
+function finale(){
+  card.innerHTML = '<p class="q">All four stars are lit. Scratch to see your surprise.</p>' +
+    '<div id="scratch"><div id="prize"><b></b><span></span></div><canvas id="cover"></canvas></div>' +
+    '<div id="after" hidden><p>And I’ll see you in</p><div id="days"></div><p id="unit">days</p></div>';
+  $("#prize b").textContent = PRIZE_TITLE; $("#prize span").textContent = PRIZE_TEXT;
+  const d = Math.ceil((new Date(MEET_DATE + "T00:00:00") - new Date()) / 864e5);
+  $("#days").textContent = d > 0 ? d : "today";
+  if(d <= 0) $("#unit").hidden = true;
+  const c = $("#cover"), x = c.getContext("2d"), r = c.getBoundingClientRect();
+  c.width = r.width; c.height = r.height;
+  const g = x.createLinearGradient(0,0,c.width,c.height); g.addColorStop(0,"#ffd27a"); g.addColorStop(1,"#ff8fa3");
+  x.fillStyle = g; x.fillRect(0,0,c.width,c.height);
+  x.fillStyle = "rgba(42,31,8,.55)"; x.font = "600 20px Fraunces, Georgia, serif"; x.textAlign = "center";
+  x.fillText("Scratch here", c.width/2, c.height/2 + 7);
+  x.globalCompositeOperation = "destination-out";
+  let down = false, n = 0;
+  const scr = e => { const b = c.getBoundingClientRect(); x.beginPath(); x.arc(e.clientX-b.left, e.clientY-b.top, 24, 0, 7); x.fill();
+    if(++n % 12 === 0) cleared(); };
+  c.onpointerdown = e => { down = true; c.setPointerCapture(e.pointerId); scr(e); };
+  c.onpointermove = e => { if(down) scr(e); };
+  c.onpointerup = () => { down = false; cleared(); };
+  function cleared(){
+    const px = x.getImageData(0,0,c.width,c.height).data; let t = 0, k = 0;
+    for(let j = 3; j < px.length; j += 160){ k++; if(px[j] === 0) t++; }
+    if(t/k > .45 && !c.dataset.done){ c.dataset.done = 1; c.style.opacity = 0; c.style.pointerEvents = "none"; $("#after").hidden = false; }
+  }
+}
+intro();
+</script>
+</body>
+</html>
