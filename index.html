@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Four locks</title>
+<meta name="claude:search" content="A small romantic puzzle game for a partner. Answer four questions about shared memories to light four stars, then scratch a card to reveal a flirty surprise reward. Dark purple night sky look with gold stars, like a love-note scratch card.">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&family=Caveat:wght@500&display=swap" rel="stylesheet">
 <style>
 :root{
@@ -39,10 +40,11 @@ button.go{background:var(--gold);color:#2a1f08;border-color:var(--gold);font-wei
 @keyframes sh{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
 .note{font-style:italic;font-size:1.2rem;color:var(--ink);margin:6px 0 22px}
 #scratch{position:relative;width:100%;max-width:340px;height:170px;margin:18px auto;border-radius:18px;overflow:hidden;touch-action:none}
-#prize{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--dusk);padding:12px}
-#prize b{font-size:1.5rem;font-weight:600;color:var(--gold)}
+#prize{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--dusk);padding:12px;gap:6px}
+#prize b{font-size:1.8rem;font-weight:600;color:var(--gold)}
+#prize span{color:var(--ink);font-size:.95rem}
 #cover{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;transition:opacity 1s}
-#days{font-size:3.4rem;color:var(--gold);font-weight:600;line-height:1}
+#flirt{font-size:1.3rem;color:var(--rose);font-style:italic;margin-top:8px}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -58,31 +60,45 @@ button.go{background:var(--gold);color:#2a1f08;border-color:var(--gold);font-wei
 
 <script>
 /* ---------- EDIT THESE ---------- */
-const HER_NAME = "You";               // her name or nickname
-const MY_NAME  = "Me";                // your name
-const MEET_DATE = "2026-12-20";       // the day you see her again (YYYY-MM-DD)
-const PRIZE_TITLE = "One perfect date";
-const PRIZE_TEXT  = "You choose the place. I’ll bring everything else.";
-const INTRO = "I’m away for two days, so I locked a surprise behind four memories. Only you can open it.";
+const HER_NAME = "my Babe";
+const MY_NAME  = "";                  // optional, e.g. "Your Asawa"
+const PRIZE_TITLE = "Sexy time";
+const PRIZE_TEXT  = "Valid tonight. No refunds, no returns, all yours.";
+const FLIRTY_END  = "Lights low, phone off, and you’re not going anywhere, babe. I’ve been thinking about this all day. 😉";
+const INTRO = "I locked a surprise behind four memories. Only you can open it, so don’t get any wrong.";
 
-/* a = accepted answers (case and spaces don’t matter). choices = optional buttons instead of typing. */
+/* a = accepted answers (case, spaces and punctuation don’t matter). choices = optional buttons.
+   test = optional custom checker that replaces a. */
 const PUZZLES = [
-  { q:"What day did we first meet? (any format, with the year)", a:["May 17 2025","17 May 2025","17/05/2025","05/17/2025","May 17","17 May","17/05","05/17"], hint:"It was a Saturday in May.",
-    note:"I remember what you wore and I still can’t stop smiling about it." },
-  { q:"What nickname do I only use for you?", a:["love"], hint:"I say it when you’re being cute.",
-    note:"Nobody else gets that word. It’s yours." },
-  { q:"Where did we have our first date?", choices:["The park","The mall","A café","The beach"], a:["A café"], hint:"You ordered something sweet.",
-    note:"I was nervous the whole time. You never noticed." },
-  { q:"Finish the sentence: “I love it when you ___”", a:["laugh"], hint:"It makes the whole room brighter.",
-    note:"That’s the thing I miss most. Hold that thought for two days." }
+  { q:"What day did we first meet? (any format, with the year)",
+    test: v => {
+      const s = String(v).toLowerCase(), nums = s.match(/\d+/g) || [];
+      const day = nums.some(n => +n === 16 && n.length <= 2);
+      const may = /may/.test(s) || nums.some(n => +n === 5 && n.length <= 2);
+      const yearOk = nums.every(n => n.length < 4 || n === "2025");
+      return day && may && yearOk;
+    },
+    hint:"It was in May, in 2025.",
+    note:"I remember it like it was yesterday, and I still can’t stop smiling about it." },
+  { q:"Name one nickname I call you.",
+    a:["Babe","Baby","Asawa","Gandahan","prettiest","Beyangkungkung","cutecute"],
+    hint:"Any one of them works. I say them when you’re being cute.",
+    note:"Every one of those is yours and only yours." },
+  { q:"Where did we have our first date?", choices:["Mall","Restaurant","Cafe"], a:["Mall"],
+    hint:"Guess it!",
+    note:"We promised each other when we we're teens that we’d meet at MOA." },
+  { q:"Finish the sentence: “I love you because ___”",
+    a:["I love you","love you","I love you because I love you"],
+    hint:"Say the three words.",
+    note:"No other reason needed. Same answer, always." }
 ];
 /* -------------------------------- */
 
 const $ = s => document.querySelector(s), card = $("#card");
-const norm = s => String(s).toLowerCase().replace(/[-.]/g,"/").replace(/[^a-z0-9\/]/g,"");
+const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g,"");
 let i = 0;
 $("#for").textContent = "for " + HER_NAME;
-$("#sign").textContent = "Always yours, " + MY_NAME;
+$("#sign").textContent = "Always yours" + (MY_NAME ? ", " + MY_NAME : "");
 $("#stars").innerHTML = PUZZLES.map(() => '<svg class="s" viewBox="0 0 24 24"><path d="M12 1.5l2.9 6.6 7.1.7-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 8.8l7.1-.7z"/></svg>').join("");
 const starEls = [...document.querySelectorAll(".s")];
 
@@ -111,7 +127,8 @@ function show(){
 
 function check(v){
   const p = PUZZLES[i];
-  if(p.a.some(x => norm(x) === norm(v))) return solved();
+  const ok = p.test ? p.test(v) : p.a.some(x => norm(x) === norm(v));
+  if(ok) return solved();
   $("#msg").style.color = "var(--rose)"; $("#msg").textContent = "Not quite. Try again.";
   card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake");
 }
@@ -128,11 +145,9 @@ function solved(){
 function finale(){
   card.innerHTML = '<p class="q">All four stars are lit. Scratch to see your surprise.</p>' +
     '<div id="scratch"><div id="prize"><b></b><span></span></div><canvas id="cover"></canvas></div>' +
-    '<div id="after" hidden><p>And I’ll see you in</p><div id="days"></div><p id="unit">days</p></div>';
+    '<div id="after" hidden><p id="flirt"></p></div>';
   $("#prize b").textContent = PRIZE_TITLE; $("#prize span").textContent = PRIZE_TEXT;
-  const d = Math.ceil((new Date(MEET_DATE + "T00:00:00") - new Date()) / 864e5);
-  $("#days").textContent = d > 0 ? d : "today";
-  if(d <= 0) $("#unit").hidden = true;
+  $("#flirt").textContent = FLIRTY_END;
   const c = $("#cover"), x = c.getContext("2d"), r = c.getBoundingClientRect();
   c.width = r.width; c.height = r.height;
   const g = x.createLinearGradient(0,0,c.width,c.height); g.addColorStop(0,"#ffd27a"); g.addColorStop(1,"#ff8fa3");
